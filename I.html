@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAKVU AI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0d1018;color:#f5f6ff;font:16px Arial;height:100vh}
+.app{height:100vh;max-width:900px;margin:auto;display:flex;flex-direction:column;background:#171c29}
+header{padding:18px 22px;background:#20283a;display:flex;justify-content:space-between;align-items:center}
+h1{font-size:22px;margin:0;color:#9eacff}
+#status{font-size:12px;color:#aab4ce;margin-top:5px}
+button{border:0;border-radius:12px;padding:12px 16px;background:#6578ff;color:white;cursor:pointer}
+#chat{flex:1;overflow:auto;padding:20px;display:flex;flex-direction:column;gap:14px}
+.msg{max-width:85%;padding:14px 16px;border-radius:15px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.user{align-self:flex-end;background:#5369e8}
+.ai{align-self:flex-start;background:#2a3244}
+form{display:flex;gap:10px;padding:15px;background:#20283a}
+input{flex:1;min-width:0;border:1px solid #3a4560;border-radius:12px;padding:14px;background:#111725;color:white;font-size:16px}
+button:disabled{opacity:.5;cursor:wait}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+ <div><h1>✦ MAKVU AI</h1><div id="status">Твой личный собеседник</div></div>
+ <button onclick="clearChat()">Новый чат</button>
+</header>
+<main id="chat">
+ <div class="msg ai">Привет! Я MAKVU AI. Можем просто общаться. О чём поговорим?</div>
+</main>
+<form id="form">
+ <input id="message" autocomplete="off" placeholder="Напиши сообщение..." required>
+ <button id="send">Отправить</button>
+</form>
+</div>
+<script>
+const chat=document.querySelector("#chat");
+const form=document.querySelector("#form");
+const input=document.querySelector("#message");
+const send=document.querySelector("#send");
+const statusLine=document.querySelector("#status");
+let history=[];
+
+function bubble(text,who){
+ const el=document.createElement("div");
+ el.className="msg "+who;
+ el.textContent=text;
+ chat.appendChild(el);
+ chat.scrollTop=chat.scrollHeight;
+ return el;
+}
+function clearChat(){
+ history=[];
+ chat.innerHTML="";
+ bubble("Чат очищен. Начнём сначала!","ai");
+ statusLine.textContent="Новый разговор";
+}
+form.addEventListener("submit",async event=>{
+ event.preventDefault();
+ const text=input.value.trim();
+ if(!text)return;
+ input.value="";
+ bubble(text,"user");
+ history.push({role:"user",content:text});
+ const answerBox=bubble("MAKVU AI думает...","ai");
+ send.disabled=true;
+ statusLine.textContent="Готовлю ответ...";
+ try{
+  const response=await fetch("/api/chat",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({
+    model:"qwen2.5:1.5b",
+    stream:false,
+    messages:[
+     {role:"system",content:"Ты MAKVU AI — дружелюбный собеседник. Общайся естественно на русском языке. Отвечай понятно и по теме. Твоя задача — общение."},
+     ...history
+    ]
+   })
+  });
+  if(!response.ok)throw new Error("Сервер вернул ошибку");
+  const data=await response.json();
+  const answer=data.message?.content||"Ответ пустой.";
+  answerBox.textContent=answer;
+  history.push({role:"assistant",content:answer});
+  statusLine.textContent="На связи";
+ }catch(error){
+  answerBox.textContent="Не получилось получить ответ. Проверь, что Ollama запущена и модель qwen2.5:1.5b установлена.";
+  statusLine.textContent="Нет подключения";
+ }
+ send.disabled=false;
+ input.focus();
+ chat.scrollTop=chat.scrollHeight;
+});
+</script>
+</body>
+</html>
